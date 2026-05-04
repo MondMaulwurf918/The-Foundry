@@ -84,16 +84,18 @@ import { getChangelogPath, getNewEntries, parseChangelog } from "../../utils/cha
 import { copyToClipboard } from "../../utils/clipboard.js";
 import { extensionForImageMimeType, readClipboardImage } from "../../utils/clipboard-image.js";
 import { parseGitUrl } from "../../utils/git.js";
-import { getPiUserAgent } from "../../utils/pi-user-agent.js";
 import { killTrackedDetachedChildren } from "../../utils/shell.js";
+import { getSmithUserAgent } from "../../utils/smith-user-agent.js";
 import { ensureTool } from "../../utils/tools-manager.js";
-import { checkForNewPiVersion } from "../../utils/version-check.js";
+import { checkForNewSmithVersion } from "../../utils/version-check.js";
 import { ArminComponent } from "./components/armin.js";
 import { AssistantMessageComponent } from "./components/assistant-message.js";
 import { BashExecutionComponent } from "./components/bash-execution.js";
 import { BorderedLoader } from "./components/bordered-loader.js";
 import { BranchSummaryMessageComponent } from "./components/branch-summary-message.js";
+import { CommandPaletteComponent, type CommandPaletteItem } from "./components/command-palette.js";
 import { CompactionSummaryMessageComponent } from "./components/compaction-summary-message.js";
+import { ContextInspectorComponent } from "./components/context-inspector.js";
 import { CountdownTimer } from "./components/countdown-timer.js";
 import { CustomEditor } from "./components/custom-editor.js";
 import { CustomMessageComponent } from "./components/custom-message.js";
@@ -110,6 +112,7 @@ import { ModelSelectorComponent } from "./components/model-selector.js";
 import { type AuthSelectorProvider, OAuthSelectorComponent } from "./components/oauth-selector.js";
 import { ScopedModelsSelectorComponent } from "./components/scoped-models-selector.js";
 import { SessionSelectorComponent } from "./components/session-selector.js";
+import { SessionTabsComponent } from "./components/session-tabs.js";
 import { SettingsSelectorComponent } from "./components/settings-selector.js";
 import { SkillInvocationMessageComponent } from "./components/skill-invocation-message.js";
 import { ToolExecutionComponent } from "./components/tool-execution.js";
@@ -239,6 +242,9 @@ export class InteractiveMode {
 	private editorContainer: Container;
 	private footer: FooterComponent;
 	private footerDataProvider: FooterDataProvider;
+	private sessionTabs: SessionTabsComponent;
+	private sessionTabsContainer: Container;
+	private contextInspector: ContextInspectorComponent | null = null;
 	// Stored so the same manager can be injected into custom editors, selectors, and extension UI.
 	private keybindings: KeybindingsManager;
 	private version: string;
@@ -377,6 +383,14 @@ export class InteractiveMode {
 		this.editorContainer.addChild(this.editor as Component);
 		this.footerDataProvider = new FooterDataProvider(this.sessionManager.getCwd());
 		this.footer = new FooterComponent(this.session, this.footerDataProvider);
+		this.sessionTabsContainer = new Container();
+		this.sessionTabs = new SessionTabsComponent(
+			{
+				onSelect: (path) => this.switchToSession(path),
+				onNew: () => this.handleClearCommand(),
+			},
+			10,
+		);
 		this.footer.setAutoCompactEnabled(this.session.autoCompactionEnabled);
 
 		// Load hide thinking block setting
@@ -588,6 +602,8 @@ export class InteractiveMode {
 				hint("app.thinking.cycle", "to cycle thinking level"),
 				rawKeyHint(`${keyText("app.model.cycleForward")}/${keyText("app.model.cycleBackward")}`, "to cycle models"),
 				hint("app.model.select", "to select model"),
+				hint("app.commandPalette", "command palette"),
+				hint("app.contextInspector", "context inspector"),
 				hint("app.tools.expand", "to expand tools"),
 				hint("app.thinking.toggle", "to expand thinking"),
 				hint("app.editor.external", "for external editor"),
@@ -612,7 +628,7 @@ export class InteractiveMode {
 			);
 			const onboarding = theme.fg(
 				"dim",
-				`Pi can explain its own features and look up its docs. Ask it how to use or extend Pi.`,
+				`The Smith can explain its own features and look up its docs. Ask it how to use or extend The Smith.`,
 			);
 			this.builtInHeader = new ExpandableText(
 				() => `${logo}\n${compactInstructions}\n${compactOnboarding}\n\n${onboarding}`,
@@ -632,6 +648,8 @@ export class InteractiveMode {
 			this.headerContainer.addChild(this.builtInHeader);
 		}
 
+		this.sessionTabsContainer.addChild(this.sessionTabs);
+		this.ui.addChild(this.sessionTabsContainer);
 		this.ui.addChild(this.chatContainer);
 		this.ui.addChild(this.pendingMessagesContainer);
 		this.ui.addChild(this.statusContainer);
@@ -692,7 +710,7 @@ export class InteractiveMode {
 		await this.init();
 
 		// Start version check asynchronously
-		checkForNewPiVersion(this.version).then((newVersion) => {
+		checkForNewSmithVersion(this.version).then((newVersion) => {
 			if (newVersion) {
 				this.showNewVersionNotification(newVersion);
 			}
@@ -764,7 +782,7 @@ export class InteractiveMode {
 	}
 
 	private async checkForPackageUpdates(): Promise<string[]> {
-		if (process.env.PI_OFFLINE) {
+		if (process.env.SMITH_OFFLINE) {
 			return [];
 		}
 
@@ -860,7 +878,7 @@ export class InteractiveMode {
 	}
 
 	private reportInstallTelemetry(version: string): void {
-		if (process.env.PI_OFFLINE) {
+		if (process.env.SMITH_OFFLINE) {
 			return;
 		}
 
@@ -870,7 +888,7 @@ export class InteractiveMode {
 
 		void fetch(`https://pi.dev/api/report-install?version=${encodeURIComponent(version)}`, {
 			headers: {
-				"User-Agent": getPiUserAgent(version),
+				"User-Agent": getSmithUserAgent(version),
 			},
 			signal: AbortSignal.timeout(5000),
 		})
@@ -1570,6 +1588,7 @@ export class InteractiveMode {
 		await this.updateAvailableProviderCount();
 		this.updateEditorBorderColor();
 		this.updateTerminalTitle();
+		this.refreshSessionTabs();
 	}
 
 	private async handleFatalRuntimeError(prefix: string, error: unknown): Promise<never> {
@@ -2399,6 +2418,8 @@ export class InteractiveMode {
 		this.defaultEditor.onAction("app.session.tree", () => this.showTreeSelector());
 		this.defaultEditor.onAction("app.session.fork", () => this.showUserMessageSelector());
 		this.defaultEditor.onAction("app.session.resume", () => this.showSessionSelector());
+		this.defaultEditor.onAction("app.commandPalette", () => this.showCommandPalette());
+		this.defaultEditor.onAction("app.contextInspector", () => this.toggleContextInspector());
 
 		this.defaultEditor.onChange = (text: string) => {
 			const wasBashMode = this.isBashMode;
@@ -3943,6 +3964,7 @@ export class InteractiveMode {
 		}
 
 		this.session.modelRegistry.refresh();
+		await this.session.modelRegistry.discoverLocalModels();
 		try {
 			return await this.session.modelRegistry.getAvailable();
 		} catch {
@@ -4322,6 +4344,61 @@ export class InteractiveMode {
 				this.sessionManager.getSessionFile(),
 			);
 			return { component: selector, focus: selector };
+		});
+	}
+
+	private showCommandPalette(): void {
+		const items: CommandPaletteItem[] = [
+			...BUILTIN_SLASH_COMMANDS.map((cmd) => ({
+				id: `slash:${cmd.name}`,
+				label: `/${cmd.name}`,
+				description: cmd.description,
+				handler: () => {
+					this.editor.setText(`/${cmd.name} `);
+					this.ui.setFocus(this.editor);
+					this.ui.requestRender();
+				},
+			})),
+			{
+				id: "action:new-session",
+				label: "New Session",
+				description: "Start a new session",
+				handler: () => this.handleClearCommand(),
+			},
+			{
+				id: "action:resume-session",
+				label: "Resume Session",
+				description: "Switch to another session",
+				handler: () => this.showSessionSelector(),
+			},
+		];
+
+		new CommandPaletteComponent(this.ui, items, () => {
+			this.ui.requestRender();
+		});
+	}
+
+	private toggleContextInspector(): void {
+		if (this.contextInspector) {
+			this.contextInspector.close();
+			this.contextInspector = null;
+		} else {
+			this.contextInspector = new ContextInspectorComponent(this.ui, this.session, () => {
+				this.contextInspector = null;
+				this.ui.requestRender();
+			});
+		}
+	}
+
+	private async switchToSession(sessionPath: string): Promise<void> {
+		await this.handleResumeSession(sessionPath);
+		this.refreshSessionTabs();
+	}
+
+	private refreshSessionTabs(): void {
+		SessionManager.list(this.sessionManager.getCwd(), this.sessionManager.getSessionDir()).then((sessions) => {
+			this.sessionTabs.setSessions(sessions, this.sessionManager.getSessionFile() ?? null);
+			this.ui.requestRender();
 		});
 	}
 

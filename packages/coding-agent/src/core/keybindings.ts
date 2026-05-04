@@ -45,6 +45,8 @@ export interface AppKeybindings {
 	"app.models.toggleProvider": true;
 	"app.models.reorderUp": true;
 	"app.models.reorderDown": true;
+	"app.commandPalette": true;
+	"app.contextInspector": true;
 	"app.tree.filter.default": true;
 	"app.tree.filter.noTools": true;
 	"app.tree.filter.userOnly": true;
@@ -170,6 +172,14 @@ export const KEYBINDINGS = {
 	"app.models.reorderDown": {
 		defaultKeys: "alt+down",
 		description: "Move model down in order",
+	},
+	"app.commandPalette": {
+		defaultKeys: "ctrl+shift+p",
+		description: "Open command palette",
+	},
+	"app.contextInspector": {
+		defaultKeys: "ctrl+i",
+		description: "Toggle context inspector",
 	},
 	"app.tree.filter.default": {
 		defaultKeys: "ctrl+d",
