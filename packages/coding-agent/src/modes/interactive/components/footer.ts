@@ -204,6 +204,17 @@ export class FooterComponent implements Component {
 		const pwdLine = truncateToWidth(theme.fg("dim", pwd), width, theme.fg("dim", "..."));
 		const lines = [pwdLine, dimStatsLeft + dimRemainder];
 
+		// Add sandbox pending changes indicator
+		const sandbox = this.session.sandboxFS;
+		if (sandbox) {
+			const pending = sandbox.getPending();
+			if (pending.length > 0) {
+				const fileList = pending.map((c) => c.targetPath.split("/").pop() || c.targetPath).join(", ");
+				const sandboxLine = theme.fg("accent", `[SANDBOX] ${pending.length} file(s) pending: ${fileList}`);
+				lines.push(truncateToWidth(sandboxLine, width, theme.fg("dim", "...")));
+			}
+		}
+
 		// Add extension statuses on a single line, sorted by key alphabetically
 		const extensionStatuses = this.footerData.getExtensionStatuses();
 		if (extensionStatuses.size > 0) {

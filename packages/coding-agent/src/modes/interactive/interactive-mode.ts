@@ -604,6 +604,8 @@ export class InteractiveMode {
 				hint("app.model.select", "to select model"),
 				hint("app.commandPalette", "command palette"),
 				hint("app.contextInspector", "context inspector"),
+				hint("app.sandbox.apply", "apply sandbox"),
+				hint("app.sandbox.discard", "discard sandbox"),
 				hint("app.tools.expand", "to expand tools"),
 				hint("app.thinking.toggle", "to expand thinking"),
 				hint("app.editor.external", "for external editor"),
@@ -2420,6 +2422,8 @@ export class InteractiveMode {
 		this.defaultEditor.onAction("app.session.resume", () => this.showSessionSelector());
 		this.defaultEditor.onAction("app.commandPalette", () => this.showCommandPalette());
 		this.defaultEditor.onAction("app.contextInspector", () => this.toggleContextInspector());
+		this.defaultEditor.onAction("app.sandbox.apply", () => this.applySandboxChanges());
+		this.defaultEditor.onAction("app.sandbox.discard", () => this.discardSandboxChanges());
 
 		this.defaultEditor.onChange = (text: string) => {
 			const wasBashMode = this.isBashMode;
@@ -4388,6 +4392,28 @@ export class InteractiveMode {
 				this.ui.requestRender();
 			});
 		}
+	}
+
+	private async applySandboxChanges(): Promise<void> {
+		const sandbox = this.session.sandboxFS;
+		if (!sandbox || sandbox.getPending().length === 0) return;
+		const result = await sandbox.commit();
+		if (result.failed.length > 0) {
+			this.showWarning(`Sandbox apply failed for: ${result.failed.map((f) => f.path).join(", ")}`);
+		} else {
+			this.showStatus(`Applied ${result.applied.length} file(s)`);
+		}
+		this.footer.invalidate();
+		this.ui.requestRender();
+	}
+
+	private async discardSandboxChanges(): Promise<void> {
+		const sandbox = this.session.sandboxFS;
+		if (!sandbox || sandbox.getPending().length === 0) return;
+		await sandbox.discard();
+		this.showStatus("Discarded sandbox changes");
+		this.footer.invalidate();
+		this.ui.requestRender();
 	}
 
 	private async switchToSession(sessionPath: string): Promise<void> {

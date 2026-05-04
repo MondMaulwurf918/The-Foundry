@@ -47,6 +47,8 @@ export interface AppKeybindings {
 	"app.models.reorderDown": true;
 	"app.commandPalette": true;
 	"app.contextInspector": true;
+	"app.sandbox.apply": true;
+	"app.sandbox.discard": true;
 	"app.tree.filter.default": true;
 	"app.tree.filter.noTools": true;
 	"app.tree.filter.userOnly": true;
@@ -180,6 +182,14 @@ export const KEYBINDINGS = {
 	"app.contextInspector": {
 		defaultKeys: "ctrl+i",
 		description: "Toggle context inspector",
+	},
+	"app.sandbox.apply": {
+		defaultKeys: "ctrl+y",
+		description: "Apply pending sandbox edits",
+	},
+	"app.sandbox.discard": {
+		defaultKeys: "ctrl+shift+y",
+		description: "Discard pending sandbox edits",
 	},
 	"app.tree.filter.default": {
 		defaultKeys: "ctrl+d",
