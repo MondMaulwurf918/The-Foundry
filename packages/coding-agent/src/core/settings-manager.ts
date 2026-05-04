@@ -981,6 +981,12 @@ export class SettingsManager {
 		return this.settings.sandboxMode ?? false;
 	}
 
+	setSandboxMode(enabled: boolean): void {
+		this.globalSettings.sandboxMode = enabled;
+		this.markModified("sandboxMode");
+		this.save();
+	}
+
 	getBlockImages(): boolean {
 		return this.settings.images?.blockImages ?? false;
 	}
