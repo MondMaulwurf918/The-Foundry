@@ -2440,9 +2440,13 @@ export class AgentSession {
 		const defaultActiveToolNames = this._baseToolsOverride
 			? Object.keys(this._baseToolsOverride)
 			: ["read", "bash", "edit", "write", "rename_session", "git_diff", "git_commit", "git_branch"];
-		const baseActiveToolNames = options.activeToolNames ?? defaultActiveToolNames;
+		// Always merge defaults so newly added built-in tools appear in old sessions
+		const merged = new Set(defaultActiveToolNames);
+		for (const name of options.activeToolNames ?? []) {
+			merged.add(name);
+		}
 		this._refreshToolRegistry({
-			activeToolNames: baseActiveToolNames,
+			activeToolNames: [...merged],
 			includeAllExtensionTools: options.includeAllExtensionTools,
 		});
 	}
@@ -2453,8 +2457,16 @@ export class AgentSession {
 		await this.settingsManager.reload();
 		resetApiProviders();
 		await this._resourceLoader.reload();
+		// Merge current active tools with defaults so newly added built-in tools are picked up
+		const currentTools = new Set(this.getActiveToolNames());
+		const newDefaults = this._baseToolsOverride
+			? Object.keys(this._baseToolsOverride)
+			: ["read", "bash", "edit", "write", "rename_session", "git_diff", "git_commit", "git_branch"];
+		for (const tool of newDefaults) {
+			currentTools.add(tool);
+		}
 		this._buildRuntime({
-			activeToolNames: this.getActiveToolNames(),
+			activeToolNames: [...currentTools],
 			flagValues: previousFlagValues,
 			includeAllExtensionTools: true,
 		});
