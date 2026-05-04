@@ -12,16 +12,28 @@ function formatTokens(count: number): string {
 
 export class ContextInspectorComponent extends Container {
 	private handle: { hide(): void };
+	private onClose: () => void;
 
 	constructor(
 		tui: TUI,
 		private session: AgentSession,
-		_onClose: () => void,
+		onClose: () => void,
 	) {
 		super();
+		this.onClose = onClose;
 
 		this.handle = tui.showOverlay(this, { width: 50, maxHeight: "50%" });
 		this.buildContent();
+	}
+
+	handleInput(data: string): void {
+		// Escape closes the inspector
+		if (data === "\x1b") {
+			this.close();
+			return;
+		}
+		// Any other key also closes (any key dismiss)
+		this.close();
 	}
 
 	private buildContent(): void {
@@ -108,5 +120,6 @@ export class ContextInspectorComponent extends Container {
 
 	close(): void {
 		this.handle.hide();
+		this.onClose();
 	}
 }
