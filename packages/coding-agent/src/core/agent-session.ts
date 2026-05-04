@@ -13,7 +13,13 @@
  * Modes use this class and add their own I/O layer on top.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, constants as fsConstants, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	access as fsAccess,
+	mkdir as fsMkdir,
+	readFile as fsReadFile,
+	writeFile as fsWriteFile,
+} from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import type {
 	Agent,
@@ -47,6 +53,7 @@ import {
 	prepareCompaction,
 	shouldCompact,
 } from "./compaction/index.js";
+import { ContextEngine } from "./context-engine.js";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.js";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.js";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.js";
@@ -80,15 +87,18 @@ import type { BashExecutionMessage, CustomMessage } from "./messages.js";
 import type { ModelRegistry } from "./model-registry.js";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.js";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.js";
+import { RollbackManager } from "./rollback-manager.js";
 import type { BranchSummaryEntry, CompactionEntry, SessionManager } from "./session-manager.js";
 import { CURRENT_SESSION_VERSION, getLatestCompactionEntry, type SessionHeader } from "./session-manager.js";
 import type { SettingsManager } from "./settings-manager.js";
 import type { SlashCommandInfo } from "./slash-commands.js";
+import { SnapshotManager } from "./snapshot-manager.js";
 import { createSyntheticSourceInfo, type SourceInfo } from "./source-info.js";
 import { type BuildSystemPromptOptions, buildSystemPrompt } from "./system-prompt.js";
 import { type BashOperations, createLocalBashOperations } from "./tools/bash.js";
 import { createAllToolDefinitions } from "./tools/index.js";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.js";
+import { WorkspaceScanner } from "./workspace-scanner.js";
 
 // ============================================================================
 // Skill Block Parsing
@@ -286,6 +296,10 @@ export class AgentSession {
 	private _customTools: ToolDefinition[];
 	private _baseToolDefinitions: Map<string, ToolDefinition> = new Map();
 	private _cwd: string;
+	private _snapshotManager: SnapshotManager;
+	private _rollbackManager: RollbackManager;
+	private _workspaceScanner: WorkspaceScanner;
+	private _contextEngine: ContextEngine;
 	private _extensionRunnerRef?: { current?: ExtensionRunner };
 	private _initialActiveToolNames?: string[];
 	private _allowedToolNames?: Set<string>;
@@ -318,6 +332,12 @@ export class AgentSession {
 		this._resourceLoader = config.resourceLoader;
 		this._customTools = config.customTools ?? [];
 		this._cwd = config.cwd;
+		this._snapshotManager = new SnapshotManager();
+		this._rollbackManager = new RollbackManager(this._snapshotManager);
+		this._workspaceScanner = new WorkspaceScanner(config.cwd);
+		this._contextEngine = new ContextEngine(this._workspaceScanner);
+		// Pre-warm the workspace scan cache in the background
+		void this._workspaceScanner.scan();
 		this._modelRegistry = config.modelRegistry;
 		this._extensionRunnerRef = config.extensionRunnerRef;
 		this._initialActiveToolNames = config.initialActiveToolNames;
@@ -334,6 +354,26 @@ export class AgentSession {
 			activeToolNames: this._initialActiveToolNames,
 			includeAllExtensionTools: true,
 		});
+	}
+
+	/** Workspace scanner for git status and file index */
+	get workspaceScanner(): WorkspaceScanner {
+		return this._workspaceScanner;
+	}
+
+	/** Context engine for query-based file relevance scoring and workspace summaries */
+	get contextEngine(): ContextEngine {
+		return this._contextEngine;
+	}
+
+	/** Snapshot manager for pre-mutation file captures and rollback */
+	get snapshotManager(): SnapshotManager {
+		return this._snapshotManager;
+	}
+
+	/** Rollback manager for restoring mutated files */
+	get rollbackManager(): RollbackManager {
+		return this._rollbackManager;
 	}
 
 	/** Model registry for API key resolution and model discovery */
@@ -2344,6 +2384,27 @@ export class AgentSession {
 			: createAllToolDefinitions(this._cwd, {
 					read: { autoResizeImages },
 					bash: { commandPrefix: shellCommandPrefix, shellPath },
+					write: {
+						operations: {
+							writeFile: async (path: string, content: string) => {
+								await this._snapshotManager.captureFile(path, "write");
+								await fsWriteFile(path, content, "utf-8");
+							},
+							mkdir: async (dir: string) => {
+								await fsMkdir(dir, { recursive: true });
+							},
+						},
+					},
+					edit: {
+						operations: {
+							readFile: (path: string) => fsReadFile(path),
+							writeFile: async (path: string, content: string) => {
+								await this._snapshotManager.captureFile(path, "edit");
+								await fsWriteFile(path, content, "utf-8");
+							},
+							access: (path: string) => fsAccess(path, fsConstants.R_OK | fsConstants.W_OK),
+						},
+					},
 				});
 
 		this._baseToolDefinitions = new Map(
