@@ -86,6 +86,7 @@ export interface Settings {
 	branchSummary?: BranchSummarySettings;
 	retry?: RetrySettings;
 	hideThinkingBlock?: boolean;
+	sandboxMode?: boolean; // default: false - when true, file writes are staged and require approval
 	shellPath?: string; // Custom shell path (e.g., for Cygwin users on Windows)
 	quietStartup?: boolean;
 	shellCommandPrefix?: string; // Prefix prepended to every bash command (e.g., "shopt -s expand_aliases" for alias support)
@@ -974,6 +975,10 @@ export class SettingsManager {
 		this.globalSettings.images.autoResize = enabled;
 		this.markModified("images", "autoResize");
 		this.save();
+	}
+
+	getSandboxMode(): boolean {
+		return this.settings.sandboxMode ?? false;
 	}
 
 	getBlockImages(): boolean {

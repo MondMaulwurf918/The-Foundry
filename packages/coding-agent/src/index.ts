@@ -162,6 +162,7 @@ export { DefaultPackageManager } from "./core/package-manager.js";
 export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resource-loader.js";
 export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resource-loader.js";
 export { RollbackManager, type RollbackResult } from "./core/rollback-manager.js";
+export { type ApplyResult, type PendingChange, SandboxFS } from "./core/sandbox-fs.js";
 // SDK for programmatic usage
 export {
 	AgentSessionRuntime,

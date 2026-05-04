@@ -88,6 +88,7 @@ import type { ModelRegistry } from "./model-registry.js";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.js";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.js";
 import { RollbackManager } from "./rollback-manager.js";
+import { SandboxFS } from "./sandbox-fs.js";
 import type { BranchSummaryEntry, CompactionEntry, SessionManager } from "./session-manager.js";
 import { CURRENT_SESSION_VERSION, getLatestCompactionEntry, type SessionHeader } from "./session-manager.js";
 import type { SettingsManager } from "./settings-manager.js";
@@ -300,6 +301,7 @@ export class AgentSession {
 	private _rollbackManager: RollbackManager;
 	private _workspaceScanner: WorkspaceScanner;
 	private _contextEngine: ContextEngine;
+	private _sandboxFS: SandboxFS | null = null;
 	private _extensionRunnerRef?: { current?: ExtensionRunner };
 	private _initialActiveToolNames?: string[];
 	private _allowedToolNames?: Set<string>;
@@ -2072,6 +2074,11 @@ export class AgentSession {
 		return this.settingsManager.getCompactionEnabled();
 	}
 
+	/** Sandbox for staged file mutations. Only available when sandbox mode is enabled. */
+	get sandboxFS(): SandboxFS | null {
+		return this._sandboxFS;
+	}
+
 	async bindExtensions(bindings: ExtensionBindings): Promise<void> {
 		if (bindings.uiContext !== undefined) {
 			this._extensionUIContext = bindings.uiContext;
@@ -2381,37 +2388,48 @@ export class AgentSession {
 						createToolDefinitionFromAgentTool(tool),
 					]),
 				)
-			: createAllToolDefinitions(this._cwd, {
-					read: { autoResizeImages },
-					bash: { commandPrefix: shellCommandPrefix, shellPath },
-					write: {
-						operations: {
-							writeFile: async (path: string, content: string) => {
-								await this._snapshotManager.captureFile(path, "write");
-								await fsWriteFile(path, content, "utf-8");
-							},
-							mkdir: async (dir: string) => {
-								await fsMkdir(dir, { recursive: true });
+			: (() => {
+					const sandboxEnabled = this.settingsManager.getSandboxMode();
+					const writeOps = sandboxEnabled
+						? (() => {
+								if (!this._sandboxFS) {
+									this._sandboxFS = new SandboxFS(this._cwd);
+									void this._sandboxFS.init();
+								}
+								return this._sandboxFS.createWriteOperations();
+							})()
+						: {
+								writeFile: async (path: string, content: string) => {
+									await this._snapshotManager.captureFile(path, "write");
+									await fsWriteFile(path, content, "utf-8");
+								},
+								mkdir: async (dir: string) => {
+									await fsMkdir(dir, { recursive: true });
+								},
+							};
+					const editOps = sandboxEnabled
+						? this._sandboxFS!.createEditOperations()
+						: {
+								readFile: (path: string) => fsReadFile(path),
+								writeFile: async (path: string, content: string) => {
+									await this._snapshotManager.captureFile(path, "edit");
+									await fsWriteFile(path, content, "utf-8");
+								},
+								access: (path: string) => fsAccess(path, fsConstants.R_OK | fsConstants.W_OK),
+							};
+					return createAllToolDefinitions(this._cwd, {
+						read: { autoResizeImages },
+						bash: { commandPrefix: shellCommandPrefix, shellPath },
+						write: { operations: writeOps },
+						edit: { operations: editOps },
+						renameSession: {
+							operations: {
+								setSessionName: (name: string) => this.setSessionName(name),
+								getSessionName: () => this.sessionManager.getSessionName(),
 							},
 						},
-					},
-					edit: {
-						operations: {
-							readFile: (path: string) => fsReadFile(path),
-							writeFile: async (path: string, content: string) => {
-								await this._snapshotManager.captureFile(path, "edit");
-								await fsWriteFile(path, content, "utf-8");
-							},
-							access: (path: string) => fsAccess(path, fsConstants.R_OK | fsConstants.W_OK),
-						},
-					},
-					renameSession: {
-						operations: {
-							setSessionName: (name: string) => this.setSessionName(name),
-							getSessionName: () => this.sessionManager.getSessionName(),
-						},
-					},
-				});
+					});
+				})();
 
 		this._baseToolDefinitions = new Map(
 			Object.entries(baseToolDefinitions).map(([name, tool]) => [name, tool as ToolDefinition]),
