@@ -2405,6 +2405,12 @@ export class AgentSession {
 							access: (path: string) => fsAccess(path, fsConstants.R_OK | fsConstants.W_OK),
 						},
 					},
+					renameSession: {
+						operations: {
+							setSessionName: (name: string) => this.setSessionName(name),
+							getSessionName: () => this.sessionManager.getSessionName(),
+						},
+					},
 				});
 
 		this._baseToolDefinitions = new Map(

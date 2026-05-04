@@ -47,6 +47,7 @@ export {
 	serializeConversation,
 	shouldCompact,
 } from "./core/compaction/index.js";
+export { ContextEngine, type ScoredFile } from "./core/context-engine.js";
 export { createEventBus, type EventBus, type EventBusController } from "./core/event-bus.js";
 // Extension system
 export type {
@@ -160,6 +161,7 @@ export type {
 export { DefaultPackageManager } from "./core/package-manager.js";
 export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resource-loader.js";
 export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resource-loader.js";
+export { RollbackManager, type RollbackResult } from "./core/rollback-manager.js";
 // SDK for programmatic usage
 export {
 	AgentSessionRuntime,
@@ -228,6 +230,7 @@ export {
 	type Skill,
 	type SkillFrontmatter,
 } from "./core/skills.js";
+export { type SnapshotEntry, SnapshotManager } from "./core/snapshot-manager.js";
 export { createSyntheticSourceInfo } from "./core/source-info.js";
 // Tools
 export {
@@ -268,6 +271,9 @@ export {
 	type ReadToolDetails,
 	type ReadToolInput,
 	type ReadToolOptions,
+	type RenameSessionOperations,
+	type RenameSessionToolInput,
+	type RenameSessionToolOptions,
 	type ToolsOptions,
 	type TruncationOptions,
 	type TruncationResult,
@@ -279,6 +285,7 @@ export {
 	type WriteToolOptions,
 	withFileMutationQueue,
 } from "./core/tools/index.js";
+export { type WorkspaceFile, WorkspaceScanner, type WorkspaceScanResult } from "./core/workspace-scanner.js";
 // Main entry point
 export { type MainOptions, main } from "./main.js";
 // Run modes for programmatic SDK usage
