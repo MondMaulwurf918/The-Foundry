@@ -27,6 +27,18 @@ export {
 	type FindToolOptions,
 } from "./find.js";
 export {
+	createGitBranchTool,
+	createGitBranchToolDefinition,
+	createGitCommitTool,
+	createGitCommitToolDefinition,
+	createGitDiffTool,
+	createGitDiffToolDefinition,
+	type GitBranchToolInput,
+	type GitCommitDetails,
+	type GitCommitToolInput,
+	type GitDiffToolInput,
+} from "./git.js";
+export {
 	createGrepTool,
 	createGrepToolDefinition,
 	type GrepOperations,
@@ -80,6 +92,14 @@ import type { ToolDefinition } from "../extensions/types.js";
 import { type BashToolOptions, createBashTool, createBashToolDefinition } from "./bash.js";
 import { createEditTool, createEditToolDefinition, type EditToolOptions } from "./edit.js";
 import { createFindTool, createFindToolDefinition, type FindToolOptions } from "./find.js";
+import {
+	createGitBranchTool,
+	createGitBranchToolDefinition,
+	createGitCommitTool,
+	createGitCommitToolDefinition,
+	createGitDiffTool,
+	createGitDiffToolDefinition,
+} from "./git.js";
 import { createGrepTool, createGrepToolDefinition, type GrepToolOptions } from "./grep.js";
 import { createLsTool, createLsToolDefinition, type LsToolOptions } from "./ls.js";
 import { createReadTool, createReadToolDefinition, type ReadToolOptions } from "./read.js";
@@ -92,7 +112,18 @@ import { createWriteTool, createWriteToolDefinition, type WriteToolOptions } fro
 
 export type Tool = AgentTool<any>;
 export type ToolDef = ToolDefinition<any, any>;
-export type ToolName = "read" | "bash" | "edit" | "write" | "grep" | "find" | "ls" | "rename_session";
+export type ToolName =
+	| "read"
+	| "bash"
+	| "edit"
+	| "write"
+	| "grep"
+	| "find"
+	| "ls"
+	| "rename_session"
+	| "git_diff"
+	| "git_commit"
+	| "git_branch";
 export const allToolNames: Set<ToolName> = new Set([
 	"read",
 	"bash",
@@ -102,6 +133,9 @@ export const allToolNames: Set<ToolName> = new Set([
 	"find",
 	"ls",
 	"rename_session",
+	"git_diff",
+	"git_commit",
+	"git_branch",
 ]);
 
 export interface ToolsOptions {
@@ -133,6 +167,12 @@ export function createToolDefinition(toolName: ToolName, cwd: string, options?: 
 			return createLsToolDefinition(cwd, options?.ls);
 		case "rename_session":
 			return createRenameSessionToolDefinition(options?.renameSession);
+		case "git_diff":
+			return createGitDiffToolDefinition(cwd);
+		case "git_commit":
+			return createGitCommitToolDefinition(cwd);
+		case "git_branch":
+			return createGitBranchToolDefinition(cwd);
 		default:
 			throw new Error(`Unknown tool name: ${toolName}`);
 	}
@@ -156,6 +196,12 @@ export function createTool(toolName: ToolName, cwd: string, options?: ToolsOptio
 			return createLsTool(cwd, options?.ls);
 		case "rename_session":
 			return createRenameSessionTool(options?.renameSession);
+		case "git_diff":
+			return createGitDiffTool(cwd);
+		case "git_commit":
+			return createGitCommitTool(cwd);
+		case "git_branch":
+			return createGitBranchTool(cwd);
 		default:
 			throw new Error(`Unknown tool name: ${toolName}`);
 	}
@@ -189,6 +235,9 @@ export function createAllToolDefinitions(cwd: string, options?: ToolsOptions): R
 		find: createFindToolDefinition(cwd, options?.find),
 		ls: createLsToolDefinition(cwd, options?.ls),
 		rename_session: createRenameSessionToolDefinition(options?.renameSession),
+		git_diff: createGitDiffToolDefinition(cwd),
+		git_commit: createGitCommitToolDefinition(cwd),
+		git_branch: createGitBranchToolDefinition(cwd),
 	};
 }
 
@@ -220,5 +269,8 @@ export function createAllTools(cwd: string, options?: ToolsOptions): Record<Tool
 		find: createFindTool(cwd, options?.find),
 		ls: createLsTool(cwd, options?.ls),
 		rename_session: createRenameSessionTool(options?.renameSession),
+		git_diff: createGitDiffTool(cwd),
+		git_commit: createGitCommitTool(cwd),
+		git_branch: createGitBranchTool(cwd),
 	};
 }
