@@ -10,6 +10,10 @@ export {
 	createLocalBashOperations,
 } from "./bash.js";
 export {
+	createCodeInterpreterTool,
+	createCodeInterpreterToolDefinition,
+} from "./code-interpreter.js";
+export {
 	createEditTool,
 	createEditToolDefinition,
 	type EditOperations,
@@ -70,6 +74,10 @@ export {
 	type RenameSessionToolOptions,
 } from "./rename-session.js";
 export {
+	createScreenshotTool,
+	createScreenshotToolDefinition,
+} from "./screenshot.js";
+export {
 	DEFAULT_MAX_BYTES,
 	DEFAULT_MAX_LINES,
 	formatSize,
@@ -79,6 +87,14 @@ export {
 	truncateLine,
 	truncateTail,
 } from "./truncate.js";
+export {
+	createWebFetchTool,
+	createWebFetchToolDefinition,
+	createWebSearchTool,
+	createWebSearchToolDefinition,
+	type WebFetchToolInput,
+	type WebSearchToolInput,
+} from "./web.js";
 export {
 	createWriteTool,
 	createWriteToolDefinition,
@@ -90,6 +106,7 @@ export {
 import type { AgentTool } from "@mariozechner/pi-agent-core";
 import type { ToolDefinition } from "../extensions/types.js";
 import { type BashToolOptions, createBashTool, createBashToolDefinition } from "./bash.js";
+import { createCodeInterpreterTool, createCodeInterpreterToolDefinition } from "./code-interpreter.js";
 import { createEditTool, createEditToolDefinition, type EditToolOptions } from "./edit.js";
 import { createFindTool, createFindToolDefinition, type FindToolOptions } from "./find.js";
 import {
@@ -108,6 +125,13 @@ import {
 	createRenameSessionToolDefinition,
 	type RenameSessionToolOptions,
 } from "./rename-session.js";
+import { createScreenshotTool, createScreenshotToolDefinition } from "./screenshot.js";
+import {
+	createWebFetchTool,
+	createWebFetchToolDefinition,
+	createWebSearchTool,
+	createWebSearchToolDefinition,
+} from "./web.js";
 import { createWriteTool, createWriteToolDefinition, type WriteToolOptions } from "./write.js";
 
 export type Tool = AgentTool<any>;
@@ -123,7 +147,11 @@ export type ToolName =
 	| "rename_session"
 	| "git_diff"
 	| "git_commit"
-	| "git_branch";
+	| "git_branch"
+	| "web_fetch"
+	| "web_search"
+	| "code_interpreter"
+	| "screenshot";
 export const allToolNames: Set<ToolName> = new Set([
 	"read",
 	"bash",
@@ -136,6 +164,10 @@ export const allToolNames: Set<ToolName> = new Set([
 	"git_diff",
 	"git_commit",
 	"git_branch",
+	"web_fetch",
+	"web_search",
+	"code_interpreter",
+	"screenshot",
 ]);
 
 export interface ToolsOptions {
@@ -173,6 +205,14 @@ export function createToolDefinition(toolName: ToolName, cwd: string, options?: 
 			return createGitCommitToolDefinition(cwd);
 		case "git_branch":
 			return createGitBranchToolDefinition(cwd);
+		case "web_fetch":
+			return createWebFetchToolDefinition();
+		case "web_search":
+			return createWebSearchToolDefinition();
+		case "code_interpreter":
+			return createCodeInterpreterToolDefinition();
+		case "screenshot":
+			return createScreenshotToolDefinition();
 		default:
 			throw new Error(`Unknown tool name: ${toolName}`);
 	}
@@ -202,6 +242,14 @@ export function createTool(toolName: ToolName, cwd: string, options?: ToolsOptio
 			return createGitCommitTool(cwd);
 		case "git_branch":
 			return createGitBranchTool(cwd);
+		case "web_fetch":
+			return createWebFetchTool();
+		case "web_search":
+			return createWebSearchTool();
+		case "code_interpreter":
+			return createCodeInterpreterTool();
+		case "screenshot":
+			return createScreenshotTool();
 		default:
 			throw new Error(`Unknown tool name: ${toolName}`);
 	}
@@ -238,6 +286,10 @@ export function createAllToolDefinitions(cwd: string, options?: ToolsOptions): R
 		git_diff: createGitDiffToolDefinition(cwd),
 		git_commit: createGitCommitToolDefinition(cwd),
 		git_branch: createGitBranchToolDefinition(cwd),
+		web_fetch: createWebFetchToolDefinition(),
+		web_search: createWebSearchToolDefinition(),
+		code_interpreter: createCodeInterpreterToolDefinition(),
+		screenshot: createScreenshotToolDefinition(),
 	};
 }
 
@@ -272,5 +324,9 @@ export function createAllTools(cwd: string, options?: ToolsOptions): Record<Tool
 		git_diff: createGitDiffTool(cwd),
 		git_commit: createGitCommitTool(cwd),
 		git_branch: createGitBranchTool(cwd),
+		web_fetch: createWebFetchTool(),
+		web_search: createWebSearchTool(),
+		code_interpreter: createCodeInterpreterTool(),
+		screenshot: createScreenshotTool(),
 	};
 }
