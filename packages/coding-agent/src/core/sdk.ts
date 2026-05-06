@@ -277,6 +277,10 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		"git_diff",
 		"git_commit",
 		"git_branch",
+		"web_fetch",
+		"web_search",
+		"code_interpreter",
+		"screenshot",
 	];
 	const allowedToolNames = options.tools ?? (options.noTools === "all" ? [] : undefined);
 	const initialActiveToolNames: string[] = options.tools

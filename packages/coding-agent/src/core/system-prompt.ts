@@ -18,6 +18,8 @@ export interface BuildSystemPromptOptions {
 	appendSystemPrompt?: string;
 	/** Working directory. */
 	cwd: string;
+	/** Whether swarm conductor mode is enabled */
+	swarmMode?: boolean;
 	/** Pre-loaded context files. */
 	contextFiles?: Array<{ path: string; content: string }>;
 	/** Pre-loaded skills. */
@@ -128,7 +130,22 @@ export function buildSystemPrompt(options: BuildSystemPromptOptions): string {
 
 	const guidelines = guidelinesList.map((g) => `- ${g}`).join("\n");
 
-	let prompt = `You are an expert coding assistant operating inside pi, a coding agent harness. You help users by reading files, executing commands, editing code, and writing new files.
+	const swarmPrefix = options.swarmMode
+		? `[SWARM CONDUCTOR MODE] You are the Swarm Conductor of The Foundry. Do NOT write code yourself. Your role is to:
+1. Analyze the user's task and decompose it into 2-4 parallel subtasks
+2. Explain your decomposition plan to the user
+3. Spawn worker agents (each is an independent coding agent) for each subtask
+4. Workers run in parallel with full tool access in isolated sandboxes
+5. Collect results and present the merged outcome
+
+Use /swarm to check worker progress.
+
+`
+		: "";
+
+	let prompt =
+		swarmPrefix +
+		`You are an expert coding assistant operating inside pi, a coding agent harness. You help users by reading files, executing commands, editing code, and writing new files.
 
 Available tools:
 ${toolsList}

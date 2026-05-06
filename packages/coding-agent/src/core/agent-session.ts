@@ -992,6 +992,7 @@ export class AgentSession {
 			selectedTools: validToolNames,
 			toolSnippets,
 			promptGuidelines,
+			swarmMode: this.settingsManager.getSwarmMode(),
 		};
 		return buildSystemPrompt(this._baseSystemPromptOptions);
 	}
@@ -2463,7 +2464,20 @@ export class AgentSession {
 
 		const defaultActiveToolNames = this._baseToolsOverride
 			? Object.keys(this._baseToolsOverride)
-			: ["read", "bash", "edit", "write", "rename_session", "git_diff", "git_commit", "git_branch"];
+			: [
+					"read",
+					"bash",
+					"edit",
+					"write",
+					"rename_session",
+					"git_diff",
+					"git_commit",
+					"git_branch",
+					"web_fetch",
+					"web_search",
+					"code_interpreter",
+					"screenshot",
+				];
 		// Always merge defaults so newly added built-in tools appear in old sessions
 		const merged = new Set(defaultActiveToolNames);
 		for (const name of options.activeToolNames ?? []) {
@@ -2485,7 +2499,20 @@ export class AgentSession {
 		const currentTools = new Set(this.getActiveToolNames());
 		const newDefaults = this._baseToolsOverride
 			? Object.keys(this._baseToolsOverride)
-			: ["read", "bash", "edit", "write", "rename_session", "git_diff", "git_commit", "git_branch"];
+			: [
+					"read",
+					"bash",
+					"edit",
+					"write",
+					"rename_session",
+					"git_diff",
+					"git_commit",
+					"git_branch",
+					"web_fetch",
+					"web_search",
+					"code_interpreter",
+					"screenshot",
+				];
 		for (const tool of newDefaults) {
 			currentTools.add(tool);
 		}
