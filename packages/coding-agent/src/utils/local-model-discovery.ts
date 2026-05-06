@@ -57,6 +57,11 @@ export async function discoverLocalProviders(): Promise<DiscoveredProvider[]> {
 		discoverOpenAICompat("lm-studio", "LM Studio", "http://localhost:1234/v1"),
 		discoverOpenAICompat("jan", "Jan", "http://localhost:1337/v1"),
 		discoverOpenAICompat("gpt4all", "GPT4All", "http://localhost:4891/v1"),
+		discoverOpenAICompat("llama-cpp", "llama.cpp", "http://localhost:8080/v1"),
+		discoverOpenAICompat("vllm", "vLLM", "http://localhost:8000/v1"),
+		discoverOpenAICompat("koboldcpp", "KoboldCPP", "http://localhost:5001/v1"),
+		// MLX-LM serves an OpenAI-compatible endpoint
+		discoverOpenAICompat("mlx", "MLX", "http://localhost:8080/v1"),
 	]);
 
 	return results

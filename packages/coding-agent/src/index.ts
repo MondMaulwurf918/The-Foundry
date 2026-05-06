@@ -149,6 +149,7 @@ export {
 // Footer data provider (git branch + extension statuses - data not otherwise available to extensions)
 export type { ReadonlyFooterDataProvider } from "./core/footer-data-provider.js";
 export { convertToLlm } from "./core/messages.js";
+export { getModelCapability, scoreModelForTask, selectBestModel } from "./core/model-capability.js";
 export { ModelRegistry } from "./core/model-registry.js";
 export type {
 	PackageManager,
@@ -159,9 +160,11 @@ export type {
 	ResolvedResource,
 } from "./core/package-manager.js";
 export { DefaultPackageManager } from "./core/package-manager.js";
+export { extractIntent, type IntentResult, type RerankerOptions, rerankFiles } from "./core/reranker.js";
 export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resource-loader.js";
 export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resource-loader.js";
 export { RollbackManager, type RollbackResult } from "./core/rollback-manager.js";
+export { type SafetyCheck, SafetyEnforcer, type SafetyLevel } from "./core/safety-enforcer.js";
 export { type ApplyResult, type PendingChange, SandboxFS } from "./core/sandbox-fs.js";
 // SDK for programmatic usage
 export {

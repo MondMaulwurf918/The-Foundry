@@ -88,6 +88,7 @@ import type { ModelRegistry } from "./model-registry.js";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.js";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.js";
 import { RollbackManager } from "./rollback-manager.js";
+import { SafetyEnforcer } from "./safety-enforcer.js";
 import { SandboxFS } from "./sandbox-fs.js";
 import type { BranchSummaryEntry, CompactionEntry, SessionManager } from "./session-manager.js";
 import { CURRENT_SESSION_VERSION, getLatestCompactionEntry, type SessionHeader } from "./session-manager.js";
@@ -302,6 +303,7 @@ export class AgentSession {
 	private _workspaceScanner: WorkspaceScanner;
 	private _contextEngine: ContextEngine;
 	private _sandboxFS: SandboxFS | null = null;
+	private _safetyEnforcer: SafetyEnforcer | null = null;
 	private _extensionRunnerRef?: { current?: ExtensionRunner };
 	private _initialActiveToolNames?: string[];
 	private _allowedToolNames?: Set<string>;
@@ -336,6 +338,7 @@ export class AgentSession {
 		this._cwd = config.cwd;
 		this._snapshotManager = new SnapshotManager();
 		this._rollbackManager = new RollbackManager(this._snapshotManager);
+		this._safetyEnforcer = new SafetyEnforcer(this._snapshotManager, this._rollbackManager);
 		this._workspaceScanner = new WorkspaceScanner(config.cwd);
 		this._contextEngine = new ContextEngine(this._workspaceScanner);
 		// Pre-warm the workspace scan cache in the background
@@ -2077,6 +2080,9 @@ export class AgentSession {
 	/** Sandbox for staged file mutations. Only available when sandbox mode is enabled. */
 	get sandboxFS(): SandboxFS | null {
 		return this._sandboxFS;
+	}
+	get safetyEnforcer(): SafetyEnforcer | null {
+		return this._safetyEnforcer;
 	}
 
 	async bindExtensions(bindings: ExtensionBindings): Promise<void> {

@@ -108,6 +108,20 @@ export class ContextInspectorComponent extends Container {
 		const messageCount = entries.filter((e) => e.type === "message").length;
 		this.addChild(new Text(`  ${theme.fg("dim", "Messages:")} ${messageCount}  (${entries.length} entries)`, 0, 0));
 
+		// Safety enforcer summary
+		const enforcer = this.session.safetyEnforcer;
+		if (enforcer) {
+			const summary = enforcer.getSummary();
+			this.addChild(new Text("", 0, 0));
+			this.addChild(
+				new Text(
+					`  ${theme.fg("dim", "Safety:")}   auto:${summary.autoAllow} approval:${summary.approval} blocked:${summary.blocked} dirty:${summary.mutatedFiles}`,
+					0,
+					0,
+				),
+			);
+		}
+
 		// Session path
 		const sessionFile = this.session.sessionFile;
 		if (sessionFile) {
