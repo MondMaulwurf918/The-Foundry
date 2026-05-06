@@ -2389,6 +2389,7 @@ export class InteractiveMode {
 		this.defaultEditor.onAction("app.contextInspector", () => this.toggleContextInspector());
 		this.defaultEditor.onAction("app.sandbox.apply", () => this.applySandboxChanges());
 		this.defaultEditor.onAction("app.sandbox.discard", () => this.discardSandboxChanges());
+		this.defaultEditor.onAction("app.swarm.toggle", () => this.toggleSwarmMode());
 
 		this.defaultEditor.onChange = (text: string) => {
 			const wasBashMode = this.isBashMode;
@@ -4330,6 +4331,14 @@ export class InteractiveMode {
 				this.ui.requestRender();
 			});
 		}
+	}
+
+	private async toggleSwarmMode(): Promise<void> {
+		const current = this.settingsManager.getSwarmMode();
+		this.settingsManager.setSwarmMode(!current);
+		await this.session.reload();
+		this.showStatus("Swarm mode: " + (!current ? "ON" : "OFF"));
+		this.ui.requestRender();
 	}
 
 	private async applySandboxChanges(): Promise<void> {

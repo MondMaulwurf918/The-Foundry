@@ -49,6 +49,7 @@ export interface AppKeybindings {
 	"app.contextInspector": true;
 	"app.sandbox.apply": true;
 	"app.sandbox.discard": true;
+	"app.swarm.toggle": true;
 	"app.tree.filter.default": true;
 	"app.tree.filter.noTools": true;
 	"app.tree.filter.userOnly": true;
@@ -190,6 +191,10 @@ export const KEYBINDINGS = {
 	"app.sandbox.discard": {
 		defaultKeys: "ctrl+shift+y",
 		description: "Discard pending sandbox edits",
+	},
+	"app.swarm.toggle": {
+		defaultKeys: "ctrl+w",
+		description: "Toggle swarm mode on/off",
 	},
 	"app.tree.filter.default": {
 		defaultKeys: "ctrl+d",
