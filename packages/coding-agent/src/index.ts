@@ -148,6 +148,7 @@ export {
 } from "./core/extensions/index.js";
 // Footer data provider (git branch + extension statuses - data not otherwise available to extensions)
 export type { ReadonlyFooterDataProvider } from "./core/footer-data-provider.js";
+export { type MemoryEntry, MemoryStore } from "./core/memory-store.js";
 export { convertToLlm } from "./core/messages.js";
 export { getModelCapability, scoreModelForTask, selectBestModel } from "./core/model-capability.js";
 export { ModelRegistry } from "./core/model-registry.js";
