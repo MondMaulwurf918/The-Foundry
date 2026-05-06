@@ -236,6 +236,14 @@ export {
 } from "./core/skills.js";
 export { type SnapshotEntry, SnapshotManager } from "./core/snapshot-manager.js";
 export { createSyntheticSourceInfo } from "./core/source-info.js";
+export {
+	SwarmBus,
+	type SwarmConfig,
+	type SwarmResult,
+	type SwarmWorkerState,
+	type WorkerLog,
+} from "./core/swarm-bus.js";
+export { SwarmOrchestrator } from "./core/swarm-orchestrator.js";
 // Tools
 export {
 	type BashOperations,
