@@ -53,6 +53,7 @@ export interface SettingsConfig {
 	autocompleteMaxVisible: number;
 	quietStartup: boolean;
 	sandboxMode: boolean;
+	swarmMode: boolean;
 	clearOnShrink: boolean;
 	showTerminalProgress: boolean;
 	warnings: WarningSettings;
@@ -81,6 +82,7 @@ export interface SettingsCallbacks {
 	onAutocompleteMaxVisibleChange: (maxVisible: number) => void;
 	onQuietStartupChange: (enabled: boolean) => void;
 	onSandboxModeChange: (enabled: boolean) => void;
+	onSwarmModeChange: (enabled: boolean) => void;
 	onClearOnShrinkChange: (enabled: boolean) => void;
 	onShowTerminalProgressChange: (enabled: boolean) => void;
 	onWarningsChange: (warnings: WarningSettings) => void;
@@ -265,6 +267,13 @@ export class SettingsSelectorComponent extends Container {
 				label: "Sandbox mode",
 				description: "Stage file writes for approval before applying to working tree",
 				currentValue: config.sandboxMode ? "true" : "false",
+				values: ["true", "false"],
+			},
+			{
+				id: "swarm-mode",
+				label: "Swarm mode",
+				description: "Act as swarm conductor instead of solo coding agent",
+				currentValue: config.swarmMode ? "true" : "false",
 				values: ["true", "false"],
 			},
 			{
@@ -501,6 +510,9 @@ export class SettingsSelectorComponent extends Container {
 						break;
 					case "sandbox-mode":
 						callbacks.onSandboxModeChange(newValue === "true");
+						break;
+					case "swarm-mode":
+						callbacks.onSwarmModeChange(newValue === "true");
 						break;
 					case "install-telemetry":
 						callbacks.onEnableInstallTelemetryChange(newValue === "true");

@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { AgentSession } from "./agent-session.js";
 import { SandboxFS } from "./sandbox-fs.js";
 import {
@@ -8,108 +11,87 @@ import {
 	type SwarmWorkerState,
 	type WorkerLog,
 } from "./swarm-bus.js";
+import { SwarmWorker } from "./swarm-worker.js";
 
 export interface OrchestratorOptions {
-	/** The conductor's session (The Smith's own session) */
-	conductorSession: AgentSession;
-	/** Maximum time to wait for all workers (ms) */
-	timeout?: number;
+	timeoutMs?: number;
+	cwd: string;
+}
+
+export interface WorkerSessionFactory {
+	createSession(task: string, sandboxDir: string): Promise<AgentSession>;
 }
 
 /**
- * Swarm orchestrator controlled by the conductor (The Smith).
- *
- * The conductor:
- * 1. Creates a SwarmOrchestrator with a config
- * 2. Spawns workers (parallel AgentSession instances in temp sandboxes)
- * 3. Monitors progress
- * 4. Collects and merges results
+ * Swarm orchestrator. The conductor (The Smith) uses this to:
+ * 1. Configure a swarm with worker tasks
+ * 2. Spawn workers (via a session factory)
+ * 3. Monitor progress via the bus
+ * 4. Collect and merge results
  */
 export class SwarmOrchestrator {
 	private bus: SwarmBus;
-	private conductorSession: AgentSession;
-	private timeout: number;
-	private activeWorkers = new Map<string, { abort: AbortController; session: AgentSession; sandbox: SandboxFS }>();
-	private config: SwarmConfig;
+	private workers = new Map<string, SwarmWorker>();
+	private sandboxes = new Map<string, SandboxFS>();
+	private timeoutMs: number;
+	private cwd: string;
+	private abortController = new AbortController();
 
-	constructor(config: SwarmConfig, options: OrchestratorOptions) {
-		this.config = config;
-		this.conductorSession = options.conductorSession;
-		this.timeout = options.timeout ?? 300000; // 5 min default
-		this.bus = new SwarmBusClass(`swarm-${Date.now()}`);
+	constructor(options: OrchestratorOptions) {
+		this.timeoutMs = options.timeoutMs ?? 300000;
+		this.cwd = options.cwd;
+		this.bus = new SwarmBusClass(`swarm-${randomUUID().slice(0, 8)}`);
 	}
 
-	/** Initialize the swarm and register all workers */
-	async init(): Promise<void> {
+	getBus(): SwarmBus {
+		return this.bus;
+	}
+
+	/** Initialize the swarm and register all workers from config */
+	async init(config: SwarmConfig): Promise<void> {
 		await this.bus.init();
-		for (const workerConfig of this.config.workers) {
+		for (const wc of config.workers) {
 			const state: SwarmWorkerState = {
-				id: `w-${workerConfig.name.toLowerCase().replace(/[^a-z0-9]/g, "-")}`,
-				name: workerConfig.name,
-				role: workerConfig.role,
-				task: workerConfig.task,
-				model: workerConfig.model || "auto",
+				id: `w-${wc.name.toLowerCase().replace(/[^a-z0-9]/g, "-")}`,
+				name: wc.name,
+				role: wc.role,
+				task: wc.task,
+				model: wc.model || "auto",
 				status: "pending",
 				logs: [],
-				sandboxDir: "",
+				sandboxDir: join(tmpdir(), `foundry-swarm-${this.bus}`),
 			};
 			this.bus.registerWorker(state);
 		}
 	}
 
-	/** Start all workers in parallel */
-	async start(): Promise<void> {
-		const states = this.bus.getWorkerStates();
-		const promises = states.map((state) => this.runWorker(state));
-		await Promise.allSettled(promises);
+	/**
+	 * Spawn a worker with a pre-created session.
+	 * Call after init(), before start().
+	 */
+	async spawnWorker(workerId: string, session: AgentSession): Promise<void> {
+		const state = this.bus.getWorkerStates().find((s) => s.id === workerId);
+		if (!state) throw new Error(`Worker not found: ${workerId}`);
+
+		const sandbox = new SandboxFS(join(tmpdir(), `foundry-swarm-${workerId}`));
+		await sandbox.init();
+		this.sandboxes.set(workerId, sandbox);
+
+		const worker = new SwarmWorker({
+			state,
+			bus: this.bus,
+			session,
+			sandbox,
+			abortController: this.abortController,
+		});
+		this.workers.set(workerId, worker);
 	}
 
-	/** Run a single worker */
-	private async runWorker(state: SwarmWorkerState): Promise<void> {
-		this.bus.updateStatus(state.id, "running");
-		this.bus.appendLog(state.id, {
-			timestamp: new Date().toISOString(),
-			level: "info",
-			message: `Starting worker: ${state.role}`,
-		});
-
-		try {
-			// Create sandbox for the worker
-			const sandbox = new SandboxFS(state.id);
-			await sandbox.init();
-
-			// For now, log what the worker would do
-			// Full implementation would create an AgentSession with sandbox tools
-			this.bus.appendLog(state.id, {
-				timestamp: new Date().toISOString(),
-				level: "tool",
-				message: `Worker sandbox created at: ${state.id}`,
-			});
-
-			this.bus.appendLog(state.id, {
-				timestamp: new Date().toISOString(),
-				level: "info",
-				message: `Task: ${state.task}`,
-			});
-
-			// Simulate work completion
-			this.bus.setResultSummary(state.id, `Worker ${state.name} completed: ${state.task}`);
-			this.bus.updateStatus(state.id, "completed");
-			this.bus.appendLog(state.id, {
-				timestamp: new Date().toISOString(),
-				level: "result",
-				message: `Completed successfully`,
-			});
-
-			await sandbox.discard();
-		} catch (err) {
-			this.bus.updateStatus(state.id, "failed");
-			this.bus.appendLog(state.id, {
-				timestamp: new Date().toISOString(),
-				level: "error",
-				message: `Worker failed: ${err instanceof Error ? err.message : String(err)}`,
-			});
-		}
+	/** Start all spawned workers in parallel */
+	async start(): Promise<void> {
+		const promises = [...this.workers.values()].map((w) => w.run());
+		const timeout = new Promise<void>((resolve) => setTimeout(resolve, this.timeoutMs));
+		await Promise.race([Promise.allSettled(promises), timeout.then(() => this.abortController.abort())]);
 	}
 
 	/** Get current progress */
@@ -130,12 +112,27 @@ export class SwarmOrchestrator {
 	/** Collect and merge results from all workers */
 	async collectResults(): Promise<SwarmResult> {
 		const states = this.bus.getWorkerStates();
-		const conflicts: string[] = [];
 		const mergedFiles: string[] = [];
+		const conflicts: string[] = [];
 
 		for (const state of states) {
 			if (state.resultSummary) {
 				mergedFiles.push(state.resultSummary);
+			}
+		}
+
+		// Merge all sandbox changes into the cwd
+		for (const [workerId, sandbox] of this.sandboxes) {
+			const pending = sandbox.getPending();
+			if (pending.length > 0) {
+				try {
+					await sandbox.commit();
+					for (const change of pending) {
+						mergedFiles.push(change.targetPath);
+					}
+				} catch {
+					conflicts.push(`Failed to apply changes from worker ${workerId}`);
+				}
 			}
 		}
 
@@ -144,20 +141,16 @@ export class SwarmOrchestrator {
 
 	/** Cleanup all resources */
 	async cleanup(): Promise<void> {
-		for (const [, worker] of this.activeWorkers) {
-			worker.abort.abort();
+		this.abortController.abort();
+		for (const [, sandbox] of this.sandboxes) {
 			try {
-				await worker.sandbox.discard();
+				await sandbox.discard();
 			} catch {
 				/* ignore */
 			}
 		}
 		await this.bus.cleanup();
-		this.activeWorkers.clear();
-	}
-
-	/** The shared bus for status queries */
-	getBus(): SwarmBus {
-		return this.bus;
+		this.workers.clear();
+		this.sandboxes.clear();
 	}
 }

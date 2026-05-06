@@ -87,6 +87,7 @@ export interface Settings {
 	retry?: RetrySettings;
 	hideThinkingBlock?: boolean;
 	sandboxMode?: boolean; // default: false - when true, file writes are staged and require approval
+	swarmMode?: boolean; // default: false - when true, The Smith acts as swarm conductor
 	shellPath?: string; // Custom shell path (e.g., for Cygwin users on Windows)
 	quietStartup?: boolean;
 	shellCommandPrefix?: string; // Prefix prepended to every bash command (e.g., "shopt -s expand_aliases" for alias support)
@@ -984,6 +985,16 @@ export class SettingsManager {
 	setSandboxMode(enabled: boolean): void {
 		this.globalSettings.sandboxMode = enabled;
 		this.markModified("sandboxMode");
+		this.save();
+	}
+
+	getSwarmMode(): boolean {
+		return this.settings.swarmMode ?? false;
+	}
+
+	setSwarmMode(enabled: boolean): void {
+		this.globalSettings.swarmMode = enabled;
+		this.markModified("swarmMode");
 		this.save();
 	}
 
